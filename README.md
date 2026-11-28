@@ -18,6 +18,10 @@ Home Assistant side:
 - BMI and body composition via the [bodymiscale](https://github.com/dckiller51/bodymiscale)
   custom integration.
 
+What a user looks like in Home Assistant (bodymiscale device page, values blurred):
+
+![Home Assistant bodymiscale sensors](docs/home_assistant_bodymiscale.png)
+
 See **[guide.md](guide.md)** for flashing, configuration and Home Assistant setup.
 
 ## Where to buy

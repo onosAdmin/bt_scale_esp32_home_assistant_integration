@@ -11,3 +11,6 @@ homeassistant/packages/*.private.yaml
 # Third-party Xiaomi cloud token extractor (download separately)
 token_extractor/
 token_extractor.zip
+
+# Original screenshots with real data (publish only redacted copies in docs/)
+home_assistant_image.png
