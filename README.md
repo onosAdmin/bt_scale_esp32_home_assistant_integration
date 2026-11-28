@@ -20,6 +20,17 @@ Home Assistant side:
 
 See **[guide.md](guide.md)** for flashing, configuration and Home Assistant setup.
 
+## Where to buy
+
+| Scale | Measures | Link |
+|---|---|---|
+| Foryond BLE scale | weight + impedance (body composition) | [Amazon](https://link.amazon/B0aO4H0NP) |
+| Xiaomi Smart Scale S200 | **weight only – no impedance**, so no body fat, water or muscle | [Amazon](https://link.amazon/B02sptrJV) |
+
+With the S200 you still get BMI, BMR and ideal weight (computed from weight and the user's
+profile), but not the values that need impedance. Choose the Foryond if you want body
+composition.
+
 Credentials, MAC addresses and bindkeys live in `esphome/secrets.yaml`, which is git-ignored;
 start from `esphome/secrets.example.yaml`.
 

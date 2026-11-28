@@ -148,8 +148,10 @@ Step on the scale barefoot. Expected log lines:
 ### 1.8 Xiaomi Smart Scale S200 (on ESP32 #2)
 
 The S200 is not connected to: the ESP32 only listens to its encrypted Bluetooth broadcasts,
-so it works alongside the Foryond scale on the same board. It sends **weight only**
-(no impedance).
+so it works alongside the Foryond scale on the same board. It sends **weight only**:
+the S200 has **no impedance measurement**, so body fat, water and muscle cannot be computed
+for weigh-ins on it (BMI, BMR and ideal weight still work).
+Where to buy: [Foryond](https://link.amazon/B0aO4H0NP), [Xiaomi Smart Scale S200](https://link.amazon/B02sptrJV).
 
 1. Pair the scale once in the **Xiaomi Home** app (otherwise it does not broadcast weight).
 2. Get its **bindkey** (32 hex characters) with the Xiaomi Cloud Tokens Extractor
