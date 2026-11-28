@@ -1,0 +1,27 @@
+# BLE scales → ESP32-C3 → MQTT → Home Assistant
+
+Read Bluetooth bathroom scales with ESP32-C3 boards running ESPHome, send the measurements to
+Home Assistant over MQTT, and assign each weigh-in to a household member automatically.
+
+Supported scales:
+
+- **Foryond** (ActiveEra BF-06 protocol, BLE service `FFB0`): weight and impedance, read over a
+  GATT connection. No cloud or account needed.
+- **Xiaomi Smart Scale S200** (`xiaomi.scales.ms111`): weight only, read passively from its
+  encrypted MiBeacon broadcasts. Needs the scale's bindkey from the Xiaomi cloud.
+
+Home Assistant side:
+
+- automation that assigns each weigh-in to the closest user (by last weight, per-scale user
+  lists, outliers ignored);
+- per-user weight and impedance sensors with history;
+- BMI and body composition via the [bodymiscale](https://github.com/dckiller51/bodymiscale)
+  custom integration.
+
+See **[guide.md](guide.md)** for flashing, configuration and Home Assistant setup.
+
+Credentials, MAC addresses and bindkeys live in `esphome/secrets.yaml`, which is git-ignored;
+start from `esphome/secrets.example.yaml`.
+
+The Foryond protocol details come from the
+[openScale](https://github.com/oliexdev/openScale) ActiveEra BF-06 driver.

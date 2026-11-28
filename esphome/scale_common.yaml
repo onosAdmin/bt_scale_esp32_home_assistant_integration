@@ -1,0 +1,142 @@
+# Shared config for ESP32-C3 Super Mini <-> Foryond BLE scale (ActiveEra BF-06 protocol).
+# Service FFB0, write FFB1, notify FFB2. Packets 20 bytes, start AC 27, type at byte 18.
+# Requires substitutions: name, friendly_name, scale_mac
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32-c3-devkitm-1
+  variant: esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+ota:
+  - platform: esphome
+
+mqtt:
+  broker: !secret mqtt_broker
+  username: !secret mqtt_username
+  password: !secret mqtt_password
+  discovery: true
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+globals:
+  - id: weight_sent
+    type: bool
+    initial_value: "false"
+  - id: impedance_sent
+    type: bool
+    initial_value: "false"
+
+esp32_ble_tracker:
+  on_ble_advertise:
+    then:
+      - lambda: |-
+          if (x.get_name() == "Foryond") {
+            ESP_LOGI("scale_scan", "Foryond scale found: MAC %s rssi %d", x.address_str().c_str(), x.get_rssi());
+          }
+
+ble_client:
+  - mac_address: ${scale_mac}
+    id: scale
+    on_connect:
+      then:
+        - lambda: |-
+            id(weight_sent) = false;
+            id(impedance_sent) = false;
+        - delay: 500ms
+        # Config packet: time, unit kg, fixed placeholder profile (scale does not use it for output).
+        - ble_client.ble_write:
+            id: scale
+            service_uuid: "FFB0"
+            characteristic_uuid: "FFB1"
+            value: !lambda |-
+              std::vector<uint8_t> p(20, 0);
+              uint32_t ts = 0;
+              auto now = id(sntp_time).now();
+              if (now.is_valid()) ts = now.timestamp;
+              p[0] = 0xAC; p[1] = 0x27;
+              p[2] = ts >> 24; p[3] = ts >> 16; p[4] = ts >> 8; p[5] = ts;
+              p[6] = 0x04;
+              p[7] = 0x00;   // unit kg
+              p[8] = 0x01;   // scale user id
+              p[9] = 175;    // height cm (placeholder)
+              p[10] = 0x1D; p[11] = 0x4C;  // weight 75.00 kg (placeholder)
+              p[12] = 40;    // age (placeholder)
+              p[13] = 0x01;  // male (placeholder)
+              p[14] = 0x1D; p[15] = 0x4C;  // target weight
+              p[16] = 0x03; p[17] = 0x00; p[18] = 0xD0;
+              uint8_t sum = 0;
+              for (int i = 2; i < 17; i++) sum += p[i];
+              p[19] = sum;
+              return p;
+
+sensor:
+  - platform: ble_client
+    type: characteristic
+    ble_client_id: scale
+    id: scale_raw
+    internal: true
+    service_uuid: "FFB0"
+    characteristic_uuid: "FFB2"
+    notify: true
+    lambda: |-
+      if (x.size() != 20 || x[0] != 0xAC) return NAN;
+      uint8_t type = x[18];
+      if (type == 0xD5) {
+        bool stable = x[2] & 0x80;
+        float kg = ((((uint32_t) x[3] << 16) | (x[4] << 8) | x[5]) & 0x3FFFF) / 1000.0f;
+        ESP_LOGD("scale", "weight %.3f kg stable=%d", kg, stable);
+        if (!stable) {
+          // new measurement in progress
+          id(weight_sent) = false;
+          id(impedance_sent) = false;
+        } else if (!id(weight_sent)) {
+          id(weight_sent) = true;
+          id(weight).publish_state(kg);
+        }
+      } else if (type == 0xD6) {
+        uint16_t imp = (x[4] << 8) | x[5];
+        ESP_LOGD("scale", "impedance state=%d raw=%u", x[2], imp);
+        if (x[2] == 1 && imp > 0 && !id(impedance_sent)) {
+          id(impedance_sent) = true;
+          id(impedance).publish_state(imp);
+        }
+      } else {
+        ESP_LOGD("scale", "packet type 0x%02X ignored", type);
+      }
+      return NAN;
+
+  - platform: template
+    id: weight
+    name: "Weight"
+    unit_of_measurement: kg
+    device_class: weight
+    state_class: measurement
+    accuracy_decimals: 2
+    force_update: true
+
+  - platform: template
+    id: impedance
+    name: "Impedance"
+    unit_of_measurement: "Ω"
+    icon: mdi:omega
+    state_class: measurement
+    accuracy_decimals: 0
+    force_update: true
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s

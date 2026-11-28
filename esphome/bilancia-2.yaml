@@ -1,0 +1,9 @@
+substitutions:
+  name: bilancia-2
+  friendly_name: Bilancia 2
+  scale_mac: !secret scale_2_mac  # second Foryond scale (see log "Foryond scale found")
+  xiaomi_mac: !secret xiaomi_s200_mac  # Xiaomi Smart Scale S200
+
+packages:
+  common: !include scale_common.yaml
+  xiaomi: !include xiaomi_s200.yaml

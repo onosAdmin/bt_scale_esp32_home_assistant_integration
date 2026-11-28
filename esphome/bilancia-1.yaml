@@ -1,0 +1,7 @@
+substitutions:
+  name: bilancia-1
+  friendly_name: Bilancia 1
+  scale_mac: !secret scale_1_mac
+
+packages:
+  common: !include scale_common.yaml

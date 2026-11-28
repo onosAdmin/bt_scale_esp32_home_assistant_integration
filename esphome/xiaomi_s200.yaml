@@ -1,0 +1,42 @@
+# Xiaomi Smart Scale S200: passive listening to encrypted MiBeacon broadcasts (no connection).
+# Requires substitution: xiaomi_mac. Requires secret: xiaomi_s200_bindkey (quoted C++ string, see secrets.yaml).
+
+esphome:
+  includes:
+    - xiaomi_s200.h
+
+globals:
+  - id: xiaomi_bindkey
+    type: std::string
+    initial_value: !secret xiaomi_s200_bindkey
+  - id: xiaomi_last_ts
+    type: uint32_t
+    initial_value: "0"
+
+esp32_ble_tracker:
+  on_ble_service_data_advertise:
+    - mac_address: ${xiaomi_mac}
+      service_uuid: "FE95"
+      then:
+        - lambda: |-
+            float w;
+            uint32_t ts;
+            uint8_t profile;
+            if (!s200_decode(x, "${xiaomi_mac}", id(xiaomi_bindkey), w, ts, profile)) {
+              if (x.size() > 1 && (x[0] & 0x48) == 0x48) ESP_LOGW("xiaomi", "S200 encrypted packet NOT decoded");
+              return;
+            }
+            if (ts == id(xiaomi_last_ts)) return;  // same measurement broadcast again
+            id(xiaomi_last_ts) = ts;
+            ESP_LOGI("xiaomi", "S200 weight %.2f kg profile %u time %u", w, profile, ts);
+            id(xiaomi_weight).publish_state(w);
+
+sensor:
+  - platform: template
+    id: xiaomi_weight
+    name: "Xiaomi Weight"
+    unit_of_measurement: kg
+    device_class: weight
+    state_class: measurement
+    accuracy_decimals: 2
+    force_update: true

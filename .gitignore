@@ -1,0 +1,13 @@
+# Python / ESPHome environments and build output
+.venv/
+.venv-esphome/
+esphome/.esphome/
+__pycache__/
+
+# Private data: credentials, bindkeys, MACs, real user names
+esphome/secrets.yaml
+homeassistant/packages/*.private.yaml
+
+# Third-party Xiaomi cloud token extractor (download separately)
+token_extractor/
+token_extractor.zip

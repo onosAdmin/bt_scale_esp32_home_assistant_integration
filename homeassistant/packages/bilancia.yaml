@@ -1,0 +1,164 @@
+# Bilancia BLE (Foryond) -> per-user weight/impedance sensors.
+# Rename the user keys (user1..4) and sensor names to your own; see guide.md section 2.4.
+# Tip: keep your personalised copy as bilancia.private.yaml (git-ignored).
+# Install: copy to /config/packages/bilancia.yaml and in configuration.yaml:
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# Assignment rule (only users allowed on that scale are candidates):
+# - distance = |weight - user's last weight|; if the user has no weight yet,
+#   distance to the user's initial range (0 inside the range).
+# - closest user wins; if closest distance > max_diff kg the weigh-in is ignored.
+# Impedance arriving within 30 s from the same scale goes to the same user.
+
+automation:
+  - id: bilancia_assegna_misura
+    alias: "Bilancia - assegna misura a utente"
+    mode: parallel
+    max: 4
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.bilancia_1_weight
+          - sensor.bilancia_2_weight
+          - sensor.bilancia_2_xiaomi_weight
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.state | is_number }}"
+    actions:
+      - variables:
+          w: "{{ trigger.to_state.state | float }}"
+          max_diff: 10
+          # initial ranges, used only until the user has a first weight
+          users:
+            user1: { min: 45, max: 60 }
+            user2: { min: 60, max: 70 }
+            user3: { min: 70, max: 80 }
+            user4: { min: 80, max: 120 }
+          # users allowed on each scale
+          scales:
+            sensor.bilancia_1_weight: [user1, user2, user3, user4]
+            sensor.bilancia_2_weight: [user2]
+            sensor.bilancia_2_xiaomi_weight: [user1, user2, user3, user4]  # Xiaomi S200 (weight only)
+          user: >-
+            {% set ns = namespace(user='', dist=1000) %}
+            {% for u in scales.get(trigger.entity_id, []) %}
+              {% set r = users[u] %}
+              {% set last = states('sensor.peso_' ~ u) %}
+              {% if last | is_number %}
+                {% set d = (w - last | float) | abs %}
+              {% else %}
+                {% set d = [r.min - w, w - r.max, 0] | max %}
+              {% endif %}
+              {% if d < ns.dist %}{% set ns.dist = d %}{% set ns.user = u %}{% endif %}
+            {% endfor %}
+            {{ ns.user if ns.dist <= max_diff else '' }}
+      - condition: template
+        value_template: "{{ user != '' }}"
+      - event: bilancia_peso
+        event_data:
+          user: "{{ user }}"
+          weight: "{{ w }}"
+      - wait_for_trigger:
+          - trigger: state
+            entity_id:
+              - sensor.bilancia_1_impedance
+              - sensor.bilancia_2_impedance
+        timeout: "00:00:30"
+        continue_on_timeout: false
+      - condition: template
+        value_template: >-
+          {{ wait.trigger.entity_id == trigger.entity_id | replace('_weight', '_impedance')
+             and wait.trigger.to_state.state | is_number
+             and wait.trigger.to_state.state | float > 0 }}
+      - event: bilancia_impedenza
+        event_data:
+          user: "{{ user }}"
+          impedance: "{{ wait.trigger.to_state.state | float }}"
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: bilancia_peso
+        event_data: { user: user1 }
+    sensor:
+      - name: "Peso user1"
+        unique_id: bilancia_peso_user1
+        unit_of_measurement: kg
+        device_class: weight
+        state_class: measurement
+        state: "{{ trigger.event.data.weight }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_peso
+        event_data: { user: user2 }
+    sensor:
+      - name: "Peso user2"
+        unique_id: bilancia_peso_user2
+        unit_of_measurement: kg
+        device_class: weight
+        state_class: measurement
+        state: "{{ trigger.event.data.weight }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_peso
+        event_data: { user: user3 }
+    sensor:
+      - name: "Peso user3"
+        unique_id: bilancia_peso_user3
+        unit_of_measurement: kg
+        device_class: weight
+        state_class: measurement
+        state: "{{ trigger.event.data.weight }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_peso
+        event_data: { user: user4 }
+    sensor:
+      - name: "Peso user4"
+        unique_id: bilancia_peso_user4
+        unit_of_measurement: kg
+        device_class: weight
+        state_class: measurement
+        state: "{{ trigger.event.data.weight }}"
+
+  - triggers:
+      - trigger: event
+        event_type: bilancia_impedenza
+        event_data: { user: user1 }
+    sensor:
+      - name: "Impedenza user1"
+        unique_id: bilancia_impedenza_user1
+        unit_of_measurement: "Ω"
+        state_class: measurement
+        state: "{{ trigger.event.data.impedance }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_impedenza
+        event_data: { user: user2 }
+    sensor:
+      - name: "Impedenza user2"
+        unique_id: bilancia_impedenza_user2
+        unit_of_measurement: "Ω"
+        state_class: measurement
+        state: "{{ trigger.event.data.impedance }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_impedenza
+        event_data: { user: user3 }
+    sensor:
+      - name: "Impedenza user3"
+        unique_id: bilancia_impedenza_user3
+        unit_of_measurement: "Ω"
+        state_class: measurement
+        state: "{{ trigger.event.data.impedance }}"
+  - triggers:
+      - trigger: event
+        event_type: bilancia_impedenza
+        event_data: { user: user4 }
+    sensor:
+      - name: "Impedenza user4"
+        unique_id: bilancia_impedenza_user4
+        unit_of_measurement: "Ω"
+        state_class: measurement
+        state: "{{ trigger.event.data.impedance }}"
