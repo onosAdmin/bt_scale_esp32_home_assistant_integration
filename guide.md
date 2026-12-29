@@ -144,6 +144,7 @@ Step on the scale barefoot. Expected log lines:
   ESPHome enters safe mode, where only OTA updates work.
 - If WiFi is down during a weigh-in, only the last weigh-in is kept and is sent on
   reconnect, timestamped at reconnect time. A reboot (e.g. after 15 minutes offline) loses it.
+  It updates the scale sensor but is not assigned to a user (see rule 6 in section 2.4).
 
 ### 1.8 Xiaomi Smart Scale S200 (on ESP32 #2)
 
@@ -232,6 +233,9 @@ Rules:
 4. If the closest user is more than `max_diff` kg away, the weigh-in is ignored
    (guests, children, objects).
 5. An impedance arriving from the same scale within 30 seconds goes to the same user.
+6. A weight arriving as the scale sensor comes back from `unavailable`, or within 5 seconds of
+   its previous state change, is ignored: it is normally the old reading replayed when Home
+   Assistant or the ESP32 reconnects.
 
 **Using real names.** Replace `user1`..`user4` with a short key per person (lowercase, no
 spaces or accents) in all four places: `users:`, `scales:`, each sensor's

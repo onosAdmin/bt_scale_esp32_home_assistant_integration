@@ -128,6 +128,8 @@ cd esphome
 - Candidates = users listed for that scale in `scales:`. Distance = |weight − last weight|
   (from `sensor.peso_<key>`), or distance to the user's `users:` range if no history.
   Closest wins; ignored if > `max_diff` kg.
+- Weights arriving from `unavailable`, or within 5 s of the sensor's previous state change, are
+  ignored: retained MQTT values are replayed when HA or a board reconnects.
 - Result is fired as event `bilancia_peso` / `bilancia_impedenza`; trigger-based template
   sensors `sensor.peso_<key>` / `sensor.impedenza_<key>` store it. Impedance is accepted
   only from the same scale within 30 s.
